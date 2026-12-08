@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>按图索骥 · 论文实验复现助手</title>
+<script>
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("antu-theme"); } catch (e) {}
+    document.documentElement.setAttribute(
+      "data-theme",
+      saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    );
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f5f7f9;
+    --panel: #ffffff;
+    --ink: #101828;
+    --ink-2: #475467;
+    --ink-3: #98a2b3;
+    --line: #e4e7ec;
+    --brand: #0f766e;
+    --brand-soft: #ecfdf5;
+    --warn: #b54708;
+    --warn-soft: #fffaeb;
+    --danger: #b42318;
+    --danger-soft: #fef3f2;
+    --surface-2: #f9fafb;
+    --chip-bg: #f2f4f7;
+    --input-bg: #ffffff;
+    --radius: 10px;
+  }
+  [data-theme="dark"] {
+    --bg: #0b1114;
+    --panel: #121a1f;
+    --ink: #e6edf3;
+    --ink-2: #a7b4c0;
+    --ink-3: #6b7a87;
+    --line: #22303a;
+    --brand: #2dd4bf;
+    --brand-soft: #10312e;
+    --warn: #f79009;
+    --warn-soft: #2a1f0d;
+    --danger: #f97066;
+    --danger-soft: #2b1514;
+    --surface-2: #18222a;
+    --chip-bg: #1c2831;
+    --input-bg: #0e161b;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.6;
+    overflow: hidden;
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #d0d5dd; border-radius: 4px; }
+  [data-theme="dark"] ::-webkit-scrollbar-thumb { background: #2b3a45; }
+
+  header {
+    height: 56px; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px; padding: 0 24px;
+  }
+  .logo {
+    width: 28px; height: 28px; border-radius: 7px; background: var(--brand);
+    color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  }
+  [data-theme="dark"] .logo { color: #04211f; }
+  header h1 { font-size: 15px; font-weight: 600; }
+  header .sub { color: var(--ink-3); font-size: 12px; }
+  .theme-toggle {
+    margin-left: auto; width: 34px; height: 34px; display: grid; place-items: center;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink-2);
+    border-radius: 8px; cursor: pointer;
+  }
+  .theme-toggle:hover { border-color: var(--brand); color: var(--brand); }
+  [data-theme="light"] .icon-moon { display: none; }
+  [data-theme="dark"] .icon-sun { display: none; }
+
+  .layout { display: flex; height: calc(100vh - 56px); }
+  aside {
+    width: 320px; flex-shrink: 0; background: var(--panel);
+    border-right: 1px solid var(--line); padding: 16px;
+    display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+  }
+  .new-task { display: flex; flex-direction: column; gap: 8px; }
+  .field {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--input-bg); color: var(--ink); font-size: 13px; font-family: inherit;
+  }
+  .field:focus { outline: none; border-color: var(--brand); }
+  textarea.field { resize: vertical; min-height: 76px; }
+  .file-drop {
+    border: 1px dashed var(--line); border-radius: 8px; padding: 12px;
+    text-align: center; font-size: 12px; color: var(--ink-3); cursor: pointer;
+    background: var(--surface-2);
+  }
+  .file-drop:hover { border-color: var(--brand); color: var(--brand); }
+  .file-drop.picked { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+  .btn {
+    padding: 8px 14px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--ink-2);
+    font-family: inherit;
+  }
+  .btn:hover { border-color: var(--brand); color: var(--brand); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  [data-theme="dark"] .btn.primary { color: #04211f; }
+  .btn.primary:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.small { padding: 4px 10px; font-size: 12px; }
+
+  .task-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .task-item {
+    display: flex; align-items: center; gap: 6px; padding: 10px 12px;
+    border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+  }
+  .task-item:hover { background: var(--surface-2); border-color: var(--line); }
+  .task-item.active { background: var(--brand-soft); border-color: var(--brand); }
+  .task-item .name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task-item .meta { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+  .task-main { flex: 1; min-width: 0; }
+  .icon-btn {
+    flex-shrink: 0; width: 24px; height: 24px; display: grid; place-items: center;
+    border: none; background: transparent; cursor: pointer; color: var(--ink-3);
+    font-size: 15px; border-radius: 6px; opacity: .35;
+  }
+  .task-item:hover .icon-btn { opacity: 1; }
+  .icon-btn:hover { background: var(--danger-soft); color: var(--danger); }
+
+  main { flex: 1; min-width: 0; padding: 24px 32px 64px; overflow-y: auto; }
+  main > * { max-width: 1080px; margin-left: auto; margin-right: auto; }
+  .empty {
+    height: 60vh; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; color: var(--ink-3); gap: 8px; text-align: center;
+  }
+  .empty h2 { font-size: 17px; color: var(--ink-2); font-weight: 500; }
+
+  .doc-head { margin-bottom: 18px; }
+  .doc-head h2 { font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+  .doc-head .summary { color: var(--ink-2); font-size: 13px; margin-top: 6px; }
+  .doc-head .meta { color: var(--ink-3); font-size: 12px; margin-top: 6px; display: flex; gap: 14px; flex-wrap: wrap; }
+
+  .notice {
+    background: var(--warn-soft); border: 1px solid #fec84b; color: var(--warn);
+    padding: 10px 14px; border-radius: 8px; font-size: 13px; margin: 14px 0;
+  }
+  [data-theme="dark"] .notice { border-color: #4a3a16; }
+  .danger-box {
+    background: var(--danger-soft); border: 1px solid #fecdca; color: var(--danger);
+    padding: 12px 14px; border-radius: 8px; font-size: 13px;
+  }
+  [data-theme="dark"] .danger-box { border-color: #4a2320; }
+
+  section.block {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 20px; margin-bottom: 16px;
+  }
+  section.block h3 {
+    font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase;
+    letter-spacing: .05em; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    background: var(--chip-bg); color: var(--ink-2); padding: 3px 10px;
+    border-radius: 99px; font-size: 12px;
+  }
+  .chip b { font-weight: 600; color: var(--ink); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-weight: 500; color: var(--ink-3); font-size: 11px;
+    text-transform: uppercase; letter-spacing: .04em; padding: 0 8px 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td.idx { color: var(--ink-3); font-variant-numeric: tabular-nums; width: 32px; }
+  .step-action { font-weight: 500; }
+  .cond { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+  .evidence { color: var(--ink-3); font-size: 11px; margin-top: 4px; line-height: 1.5; }
+  .warn-line { color: var(--warn); font-size: 12px; margin-top: 4px; }
+
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+  .badge.explicit { background: var(--brand-soft); color: var(--brand); }
+  .badge.inferred { background: var(--warn-soft); color: var(--warn); }
+  .badge.missing { background: var(--danger-soft); color: var(--danger); }
+  .state-done { color: var(--brand); font-size: 12px; font-weight: 600; }
+  .state-skipped { color: var(--ink-3); font-size: 12px; text-decoration: line-through; }
+  .step-toggle {
+    border: 1px solid var(--line); background: transparent; color: var(--ink-3);
+    border-radius: 99px; padding: 2px 10px; font-size: 11px; cursor: pointer;
+    font-family: inherit; white-space: nowrap;
+  }
+  .step-toggle:hover { border-color: var(--brand); color: var(--brand); }
+  .step-toggle.done { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+
+  .pair-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pair-code {
+    font-size: 28px; font-weight: 700; letter-spacing: 6px; color: var(--brand);
+    font-variant-numeric: tabular-nums;
+  }
+  .progress-line { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .progress-bar { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .progress-bar > i { display: block; height: 100%; background: var(--brand); width: 0; transition: width .3s; }
+
+  .toast {
+    position: fixed; right: 24px; bottom: 24px; background: var(--ink); color: var(--panel);
+    padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0;
+    transform: translateY(8px); transition: .2s; pointer-events: none; max-width: 380px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.error { background: var(--danger); color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">图</div>
+  <div>
+    <h1>按图索骥</h1>
+    <div class="sub">论文方法 → 可执行的复现清单</div>
+  </div>
+  <button class="theme-toggle" id="themeToggle" title="切换主题">
+    <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="new-task">
+      <input class="field" id="paperTitle" placeholder="实验名称（可留空，自动识别）">
+      <label class="file-drop" id="dropZone">
+        <span id="dropText">上传论文 PDF，或拖拽到此处</span>
+        <input type="file" id="fileInput" accept="application/pdf" hidden>
+      </label>
+      <textarea class="field" id="methodsText" placeholder="也可以直接粘贴 Materials and Methods / 材料与方法 文本"></textarea>
+      <button class="btn primary" id="createBtn">生成复现清单</button>
+    </div>
+    <div class="task-list" id="taskList"></div>
+  </aside>
+  <main id="main">
+    <div class="empty">
+      <h2>把论文里的方法，变成实验台上能一步步照着做的清单</h2>
+      <p>上传 PDF 或粘贴实验方法，自动抽取步骤、试剂、参数，并标出文献没写清楚的地方</p>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  var API = "";
+  var tasks = [];
+  var current = null;      // 当前任务对象
+  var selectedFile = null;
+  var saveTimer = null;
+  var pollTimer = null;
+  var pairedCode = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function toast(msg, isError) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.className = "toast"; }, 3200);
+  }
+  function api(path, opts) {
+    return fetch(API + path, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
+        return data;
+      });
+    });
+  }
+
+  // ---------- 新建 ----------
+  $("fileInput").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    selectedFile = f || null;
+    var zone = $("dropZone");
+    if (f) {
+      zone.classList.add("picked");
+      $("dropText").textContent = "已选择：" + f.name;
+    } else {
+      zone.classList.remove("picked");
+      $("dropText").textContent = "上传论文 PDF，或拖拽到此处";
+    }
+  });
+
+  var dz = $("dropZone");
+  ["dragover", "dragenter"].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add("picked"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) { e.preventDefault(); if (ev === "dragleave") dz.classList.remove("picked"); });
+  });
+  dz.addEventListener("drop", function (e) {
+    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) {
+      selectedFile = f;
+      dz.classList.add("picked");
+      $("dropText").textContent = "已选择：" + f.name;
+    }
+  });
+
+  $("createBtn").addEventListener("click", function () {
+    var btn = this;
+    var text = $("methodsText").value.trim();
+    if (!selectedFile && text.length < 50) {
+      toast("请上传 PDF，或粘贴至少 50 字的实验方法", true);
+      return;
+    }
+    var fd = new FormData();
+    if (selectedFile) fd.append("file", selectedFile);
+    if (text) fd.append("text", text);
+    fd.append("title", $("paperTitle").value.trim());
+
+    btn.disabled = true;
+    btn.textContent = "正在抽取清单，可能需要 30–60 秒…";
+    api("/api/repro", { method: "POST", body: fd })
+      .then(function (task) {
+        selectedFile = null;
+        $("fileInput").value = "";
+        $("methodsText").value = "";
+        $("paperTitle").value = "";
+        $("dropZone").classList.remove("picked");
+        $("dropText").textContent = "上传论文 PDF，或拖拽到此处";
+        toast("清单已生成");
+        loadTasks(task.id);
+      })
+      .catch(function (err) { toast("生成失败：" + err.message, true); })
+      .finally(function () {
+        btn.disabled = false;
+        btn.textContent = "生成复现清单";
+      });
+  });
+
+  // ---------- 列表 ----------
+  function loadTasks(openId) {
+    return api("/api/repro").then(function (list) {
+      tasks = list;
+      renderList();
+      if (openId) return openTask(openId);
+      if (!current && list.length) return openTask(list[0].id);
+    }).catch(function (err) { toast("加载失败：" + err.message, true); });
+  }
+
+  function renderList() {
+    var box = $("taskList");
+    box.innerHTML = "";
+    tasks.forEach(function (t) {
+      var item = document.createElement("div");
+      item.className = "task-item" + (current && current.id === t.id ? " active" : "");
+      item.innerHTML =
+        '<div class="task-main">' +
+          '<div class="name">' + esc(t.title) + "</div>" +
+          '<div class="meta">' + esc((t.created_at || "").slice(5, 16)) +
+            " · " + (t.status === "running" ? "进行中" : t.status === "done" ? "已完成" : "待开始") +
+          "</div>" +
+        "</div>" +
+        '<button class="icon-btn" title="删除">×</button>';
+      item.querySelector(".task-main").addEventListener("click", function () { openTask(t.id); });
+      item.querySelector(".icon-btn").addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (!confirm("删除任务「" + t.title + "」？")) return;
+        api("/api/repro/" + t.id, { method: "DELETE" }).then(function () {
+          if (current && current.id === t.id) { current = null; }
+          loadTasks();
+        });
+      });
+      box.appendChild(item);
+    });
+  }
+
+  // ---------- 详情 ----------
+  function openTask(id) {
+    return api("/api/repro/" + id).then(function (task) {
+      current = task;
+      pairedCode = task.pair_code || null;
+      renderList();
+      renderDetail();
+      startPolling();
+    }).catch(function (err) { toast("打开失败：" + err.message, true); });
+  }
+
+  function renderDetail() {
+    var t = current;
+    var plan = t.plan || {};
+    var progress = t.progress || { items: [] };
+    var steps = plan.steps || [];
+    var doneCount = (progress.items || []).filter(function (it) { return it.state === "done"; }).length;
+    var pct = steps.length ? Math.round(doneCount * 100 / steps.length) : 0;
+
+    var html = "";
+    html += '<div class="doc-head">';
+    html += '<h2 contenteditable="plaintext-only" data-path="title">' + esc(t.title) + "</h2>";
+    html += '<div class="summary" contenteditable="plaintext-only" data-path="summary">' + esc(plan.summary || "") + "</div>";
+    html += '<div class="meta"><span>' + steps.length + " 个步骤</span><span>" +
+            (plan.materials || []).length + " 种材料</span><span>" +
+            (plan.missing || []).length + " 处待确认</span></div>";
+    html += "</div>";
+
+    if (plan._degraded) {
+      html += '<div class="danger-box" style="margin-bottom:16px">模型未成功抽取，当前为原文降级结果。请检查服务器 LLM 配置，或重新粘贴 Methods 文本。</div>';
+    }
+
+    // 进度
+    html += '<section class="block"><h3>复现进度</h3>';
+    html += '<div class="progress-line"><div class="progress-bar"><i style="width:' + pct + '%"></i></div>' +
+            '<span style="font-size:12px;color:var(--ink-3)">' + doneCount + " / " + steps.length + " 已完成</span></div>";
+    html += "</section>";
+
+    // 材料
+    if ((plan.materials || []).length) {
+      html += '<section class="block"><h3>材料与试剂</h3><div class="chips">';
+      plan.materials.forEach(function (m) {
+        var label = m.name + (m.spec ? " · " + m.spec : "");
+        html += '<span class="chip" title="' + esc(m.evidence || "") + '">' + esc(label) + "</span>";
+      });
+      html += "</div></section>";
+    }
+
+    // 缺失
+    if ((plan.missing || []).length) {
+      html += '<section class="block"><h3>复现前必须确认（文献未写明）</h3><div class="chips">';
+      plan.missing.forEach(function (m) {
+        html += '<span class="chip" style="background:var(--danger-soft);color:var(--danger)">' + esc(m) + "</span>";
+      });
+      html += "</div></section>";
+    }
+
+    // 步骤
+    html += '<section class="block"><h3>操作步骤</h3><table><thead><tr>' +
+            "<th>#</th><th>操作</th><th>原文依据</th><th>置信度</th><th>状态</th>" +
+            "</tr></thead><tbody>";
+    steps.forEach(function (s, i) {
+      var st = (progress.items[i] || {}).state || "pending";
+      html += "<tr>";
+      html += '<td class="idx">' + (i + 1) + "</td>";
+      html += '<td><div class="step-action" contenteditable="plaintext-only" data-path="steps.' + i + '.action">' + esc(s.action) + "</div>";
+      if (s.duration || s.condition) {
+        html += '<div class="cond">' +
+          (s.duration ? "时长：" + esc(s.duration) : "") +
+          (s.duration && s.condition ? " · " : "") +
+          (s.condition ? esc(s.condition) : "") + "</div>";
+      }
+      if (s.warning) html += '<div class="warn-line">⚠ ' + esc(s.warning) + "</div>";
+      html += "</td>";
+      html += '<td><div class="evidence">' + esc(s.evidence || "—") + "</div></td>";
+      html += '<td><span class="badge ' + esc(s.confidence || "explicit") + '">' +
+              (s.confidence === "missing" ? "文献未说明" : s.confidence === "inferred" ? "需推理" : "原文明确") +
+              "</span></td>";
+      var isDone = st === "done";
+      html += '<td><button class="step-toggle' + (isDone ? " done" : "") +
+              '" data-toggle-step="' + i + '">' + (isDone ? "已完成" : "标记完成") + "</button></td>";
+      html += "</tr>";
+    });
+    html += "</tbody></table></section>";
+
+    // 注意事项
+    if ((plan.cautions || []).length) {
+      html += '<section class="block"><h3>注意事项</h3>';
+      plan.cautions.forEach(function (c) {
+        html += '<div class="notice">' + esc(c.text) +
+                (c.evidence ? '<div class="evidence">原文：' + esc(c.evidence) + "</div>" : "") + "</div>";
+      });
+      html += "</section>";
+    }
+
+    // 配对
+    html += '<section class="block"><h3>发送到眼镜</h3><div class="pair-row">';
+    if (pairedCode) {
+      html += '<span class="pair-code">' + esc(pairedCode) + "</span>";
+      html += '<span style="font-size:12px;color:var(--ink-3)">在眼镜端输入此配对码，即可开始逐步引导</span>';
+    } else {
+      html += '<button class="btn" id="pairBtn">生成配对码</button>';
+      html += '<span style="font-size:12px;color:var(--ink-3)">生成后可在眼镜端拉取这份清单</span>';
+    }
+    html += "</div></section>";
+
+    $("main").innerHTML = html;
+
+    // 编辑绑定
+    document.querySelectorAll("[contenteditable]").forEach(function (el) {
+      el.addEventListener("blur", function () {
+        var path = el.getAttribute("data-path");
+        if (!path) return;
+        var val = el.textContent.trim();
+        if (path === "title") current.title = val;
+        else if (path === "summary") current.plan.summary = val;
+        else if (path.indexOf("steps.") === 0) {
+          var parts = path.split(".");
+          current.plan.steps[Number(parts[1])].action = val;
+        }
+        scheduleSave();
+      });
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); el.blur(); }
+      });
+    });
+
+    document.querySelectorAll("[data-toggle-step]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        toggleStep(Number(btn.getAttribute("data-toggle-step")));
+      });
+    });
+
+    var pairBtn = $("pairBtn");
+    if (pairBtn) {
+      pairBtn.addEventListener("click", function () {
+        pairBtn.disabled = true;
+        api("/api/repro/" + t.id + "/pair", { method: "POST" }).then(function (res) {
+          pairedCode = res.code;
+          renderDetail();
+        }).catch(function (err) {
+          toast("生成失败：" + err.message, true);
+          pairBtn.disabled = false;
+        });
+      });
+    }
+  }
+
+  /** 网页端直接打勾：没有眼镜时，整条复现流程也能在浏览器里完成 */
+  function toggleStep(index) {
+    if (!current) return;
+    var items = (current.progress && current.progress.items) || [];
+    while (items.length < current.plan.steps.length) {
+      items.push({ index: items.length, state: "pending", seconds: 0, note: "" });
+    }
+    items[index].state = items[index].state === "done" ? "pending" : "done";
+    var first = -1;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].state !== "done") { first = i; break; }
+    }
+    api("/api/repro/" + current.id + "/progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current: first < 0 ? items.length : first, items: items })
+    }).then(function () {
+      return api("/api/repro/" + current.id);
+    }).then(function (task) {
+      current = task;
+      var scroll = $("main").scrollTop;
+      renderDetail();
+      renderList();
+      $("main").scrollTop = scroll;
+    }).catch(function (err) { toast("更新失败：" + err.message, true); });
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      if (!current) return;
+      var payload = {
+        title: current.title,
+        plan: current.plan
+      };
+      api("/api/repro/" + current.id, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(function (task) {
+        current = task;
+        renderList();
+      }).catch(function (err) { toast("保存失败：" + err.message, true); });
+    }, 600);
+  }
+
+  // ---------- 进度轮询 ----------
+  function startPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(function () {
+      if (!current) return;
+      api("/api/repro/" + current.id).then(function (task) {
+        var before = JSON.stringify(current.progress);
+        current = task;
+        if (JSON.stringify(task.progress) !== before) {
+          var scroll = $("main").scrollTop;
+          renderDetail();
+          $("main").scrollTop = scroll;
+        }
+      }).catch(function () {});
+    }, 5000);
+  }
+
+  // ---------- 主题 ----------
+  $("themeToggle").addEventListener("click", function () {
+    var now = document.documentElement.getAttribute("data-theme");
+    var next = now === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("antu-theme", next); } catch (e) {}
+  });
+
+  loadTasks();
+</script>
+</body>
+</html>

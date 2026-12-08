@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+server/.env
+server/data/
+server/venv/
+glasses/.gradle/
+glasses/build/
+glasses/app/build/
+glasses/local.properties
+*.apk
+dist/

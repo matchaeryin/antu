@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 三条步骤卡片，从上到下渐短，代表逐步执行的复现清单 -->
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M34,30 h40 a5,5 0 0 1 5,5 v10 a5,5 0 0 1 -5,5 h-40 a5,5 0 0 1 -5,-5 v-10 a5,5 0 0 1 5,-5 Z" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:fillAlpha="0.75"
+        android:pathData="M34,54 h30 a5,5 0 0 1 5,5 v6 a5,5 0 0 1 -5,5 h-30 a5,5 0 0 1 -5,-5 v-6 a5,5 0 0 1 5,-5 Z" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:fillAlpha="0.45"
+        android:pathData="M34,74 h20 a5,5 0 0 1 5,5 v2 a5,5 0 0 1 -5,5 h-20 a5,5 0 0 1 -5,-5 v-2 a5,5 0 0 1 5,-5 Z" />
+</vector>
